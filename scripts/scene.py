@@ -1,14 +1,18 @@
 #!/usr/bin/env python3
-"""Draws assets/scene.svg, a pixel room that follows your GitHub life:
+"""Draws a pixel room that follows your GitHub life:
   window    real weather and day/night where you live
   monitor   your latest public commits
   bookcase  one book per public project
   trophies  your GitHub achievements
   avatar    awake with ideas when you are active, asleep when you are not
   bird      hatches and grows with your active days this year
+GitHub shows README pictures as flat images, so nothing inside one can react to the
+cursor. The room is therefore also saved as side-by-side slices, each with its own
+link and hover text, and the block between the room markers in README.md is rewritten
+to match. The workflow publishes assets/ to the "room" branch.
 Standard library only. Run locally: python3 scripts/scene.py --user YOUR_USERNAME
 """
-import argparse, json, os, random, re, urllib.parse, urllib.request
+import argparse, base64, json, os, random, re, urllib.parse, urllib.request
 from datetime import datetime, timedelta, timezone
 from html import escape, unescape
 from pathlib import Path
@@ -37,6 +41,7 @@ NAP_AFTER = 7   # the bird naps after this many quiet days
 
 P = 4                    # one pixel = 4 SVG units
 W, H = 250, 120          # scene size in pixels
+SLICES = {"room": (0, 150), "trophies": (150, 193), "bookcase": (193, 250)}  # x from, x to
 LANG = {"TypeScript": "#3178c6", "JavaScript": "#f1d84b", "Python": "#4b8bbe",
         "HTML": "#e34c26", "CSS": "#8a5cc7", "PHP": "#7a86b8", "Java": "#c9822b",
         "Dart": "#1fb5a8", "Shell": "#89e051", "HCL": "#844fba", "Kotlin": "#b07cff"}
@@ -61,6 +66,7 @@ def get(url, body=None, raw=False):
         h["Authorization"] = "Bearer " + os.environ["GITHUB_TOKEN"]
     data = json.dumps(body).encode() if body else None
     with urllib.request.urlopen(urllib.request.Request(url, data=data, headers=h), timeout=20) as r:
+        if raw == "bytes": return r.read()
         return r.read().decode("utf-8", "replace") if raw else json.load(r)
 
 def attempt(what, fn, default):
@@ -97,6 +103,20 @@ def achievements(user):
         found[name] = max(found.get(name, 1), int(tier[1]) if tier else 1)
     return found
 
+def badge_art(user):
+    """The real badge pictures, embedded because an SVG in a README cannot load other files."""
+    page, art = get(f"https://github.com/{user}", raw=True), {}
+    for tag in re.findall(r'<img [^>]*alt="Achievement: [^>]*>', page):
+        name = unescape(re.search(r'alt="Achievement: ([^"]*)"', tag)[1])
+        src = re.search(r'src="(https://github\.githubassets\.com/[^"]+\.png)"', tag)
+        if src and name not in art:
+            png = attempt(f"{name} picture", lambda: get(src[1], raw="bytes"), None)
+            if png: art[name] = "data:image/png;base64," + base64.b64encode(png).decode()
+    return art
+
+def badge_label(name, tier):
+    return name + (f" x{tier}" if tier > 1 else "")
+
 def activity(user):
     """(active days this year, days since the last active one)."""
     now = datetime.now(timezone(timedelta(hours=UTC_OFFSET)))
@@ -128,7 +148,7 @@ def weather(lat, lon):
     sky = "STORM" if w >= 95 else "RAIN" if w >= 51 else "CLOUDY" if w in (3, 45, 48) else "CLEAR"
     return bool(c["is_day"]), sky, round(c["temperature_2m"])
 
-def draw(lines, books, badges, active, quiet, city, day, sky_now, temp):
+def draw(lines, books, badges, art, active, quiet, city, day, sky_now, temp):
     rain, dull = sky_now in ("RAIN", "STORM"), sky_now != "CLEAR"
     o = []
     def r(x, y, w, h, c, extra=""):
@@ -209,25 +229,32 @@ def draw(lines, books, badges, active, quiet, city, day, sky_now, temp):
         base = 36 + j*17.5//1
         r(196, base, 46, 2, "#8a5a3c")
         for i, (title, lang) in enumerate(shown[j*per:(j+1)*per]):
+            o.append(f'<g class="hot"><title>{escape(title)}</title>')
             b = random.Random(title); h = b.randint(10, 14); x = 197 + i*5; c = LANG.get(lang, "#b9a6d8")
             r(x, base-h, 4, h, c); r(x+3, base-h, 1, h, "#000", 'opacity=".22"')
             r(x, base-h+2, 3, 1, "#fff", 'opacity=".7"')
             if b.random() < .5: r(x, base-3, 3, 1, "#fff", 'opacity=".4"')
             if j == i == 0: r(x+1, base-h-2, 1, 4, "#ff5a4f")      # bookmark: latest project
+            o.append('</g>')
     if len(books) > len(shown):
         o.append(f'<text x="{239.5*P}" y="{105*P}" text-anchor="middle" fill="#ffe08a">+{len(books)-len(shown)}</text>')
 
-    # trophy shelves, one cup per GitHub achievement
+    # trophy shelves, one badge per GitHub achievement (a cup if its picture is missing)
     metal = {1: ("#c98a5a","#e8b48a"), 2: ("#cd7f32","#f0ab68"), 3: ("#b8c4d4","#eef4fb"), 4: ("#f2b92e","#ffe78f")}
     for j in range(2):
         r(150, 32+j*14, 38, 2, "#a8714c"); r(153, 34+j*14, 1, 2, "#6b3f2e"); r(184, 34+j*14, 1, 2, "#6b3f2e")
     for i, (title, tier) in enumerate(list(badges.items())[:8]):
         x, y = 152 + (i%4)*9, 21 + (i//4)*14
+        o.append(f'<g class="hot"><title>{escape(badge_label(title, tier))}</title>')
+        if title in art:
+            o.append(f'<image x="{(x-1)*P}" y="{(y+2)*P}" width="{9*P}" height="{9*P}" href="{art[title]}"/></g>')
+            continue
         c, hi = metal[min(4, max(1, tier))]
         gem = ("#58c7f0","#ef5f8f","#7fe0a0","#a98bf0","#ff8a4c")[sum(map(ord, title)) % 5]
         r(x+1, y, 5, 5, c); r(x, y+1, 7, 1, c); r(x, y+2, 1, 1, c); r(x+6, y+2, 1, 1, c)
         r(x+1, y, 1, 4, hi); r(x+3, y+1, 1, 2, gem); r(x+3, y+5, 1, 3, c); r(x+2, y+8, 3, 1, c); r(x+1, y+9, 5, 2, "#8d5f86"); r(x+2, y+9, 3, 1, hi)
         if tier > 2: r(x+5, y-1, 1, 1, "#fff", f'class="tw" style="animation-delay:-{i*.7:.1f}s"')
+        o.append('</g>')
 
     # woven bag on a hook
     bx, by = 172, 52
@@ -377,6 +404,7 @@ def draw(lines, books, badges, active, quiet, city, day, sky_now, temp):
     o.append(f'<text x="{7*P}" y="{17.7*P}" fill="#cdbfe8" style="font-size:12px">{escape(" · ".join(bits))}</text>')
     css = f"""text{{font:700 11.5px ui-monospace,SFMono-Regular,Menlo,Consolas,'DejaVu Sans Mono',monospace;white-space:pre}}
 .scroll{{animation:s {len(lines)*1.8:g}s linear infinite}}@keyframes s{{to{{transform:translateY(-{loop}px)}}}}
+.hot:hover{{transform:translateY(-4px);filter:brightness(1.25)}}
 .tw{{animation:t 4s steps(2) infinite}}@keyframes t{{50%{{opacity:.2}}}}
 .led{{animation:t 1.7s steps(2) infinite}}
 .wave{{animation:v 3s steps(3) infinite alternate}}@keyframes v{{to{{transform:translateX(12px)}}}}
@@ -398,16 +426,34 @@ def draw(lines, books, badges, active, quiet, city, day, sky_now, temp):
             f'<style>{css}</style><clipPath id="f"><rect width="{W*P}" height="{H*P}" rx="12"/></clipPath>'
             f'<g clip-path="url(#f)" shape-rendering="crispEdges">{"".join(o)}</g></svg>')
 
+def crop(svg, x0, x1):
+    return svg.replace(f'viewBox="0 0 {W*P} {H*P}"', f'viewBox="{x0*P} 0 {(x1-x0)*P} {H*P}"', 1)
+
+def readme_block(user, books, badges):
+    """Three images on one line with no spaces, so they join up into one picture."""
+    base = f"https://raw.githubusercontent.com/{user}/{user}/room"
+    listing = lambda head, items: "&#10;".join([head] + ["• " + escape(t) for t in items])
+    about = {
+        "room": (f"{base}/scene.svg", "Open the full room", f"{escape(NAME.title())}: an animated pixel room with a pet bird that grows with my GitHub activity"),
+        "trophies": (f"https://github.com/{user}?tab=achievements",
+                     listing("My GitHub achievements", [badge_label(*b) for b in badges.items()] or ["none yet"]), "Trophy shelf"),
+        "bookcase": (f"https://github.com/{user}?tab=repositories", listing("My projects", [b[0] for b in books]), "Bookshelf"),
+    }
+    return '<p align="center">' + "".join(
+        f'<a href="{href}" title="{tip}"><img src="{base}/{k}.svg" width="{(x1-x0)*100/W:g}%" align="top" alt="{alt}" title="{tip}"></a>'
+        for k, (x0, x1) in SLICES.items() for href, tip, alt in [about[k]]) + "</p>"
+
 if __name__ == "__main__":
     a = argparse.ArgumentParser()
     a.add_argument("--user", default=os.getenv("GITHUB_REPOSITORY_OWNER", ""))
     user = a.parse_args().user
-    repos, lines, badges, (active, quiet), (city, lat, lon) = [], [], {}, (0, 0), (CITY, LAT, LON)
+    repos, lines, badges, art, (active, quiet), (city, lat, lon) = [], [], {}, {}, (0, 0), (CITY, LAT, LON)
     if user:
         repos = projects(user)          # if GitHub itself is down, stop and keep the old picture
         lines = commits(user, repos)
         active, quiet = activity(user)  # same here: never show a wrong bird
         badges = attempt("Achievements", lambda: achievements(user), {})
+        art = attempt("Badge pictures", lambda: badge_art(user), {})
         city, lat, lon = attempt("Location", lambda: place(user), (CITY, LAT, LON))
     hour = datetime.now(timezone(timedelta(hours=UTC_OFFSET))).hour
     day, sky_now, temp = attempt("Weather", lambda: weather(lat, lon), (6 <= hour < 18, "", None))
@@ -415,7 +461,21 @@ if __name__ == "__main__":
     have = {n.lower().replace("-", " ") for n, _ in books}
     books += [b for b in EXTRA_BOOKS if b[0].lower() not in have]
     print(f"{len(repos)} projects, {len(lines)} commits, {active} active days, badges: {badges or BADGES}")
-    out = Path(__file__).resolve().parent.parent/"assets"/"scene.svg"
-    out.parent.mkdir(exist_ok=True)
-    out.write_text(draw(lines or INTRO, books, badges or BADGES, active, quiet, city, day, sky_now or "CLEAR", temp), encoding="utf-8")
+    root = Path(__file__).resolve().parent.parent
+    out = root/"assets"
+    out.mkdir(exist_ok=True)
+    svg = draw(lines or INTRO, books, badges or BADGES, art, active, quiet, city, day, sky_now or "CLEAR", temp)
+    (out/"scene.svg").write_text(svg, encoding="utf-8")
+    for name, (x0, x1) in SLICES.items():
+        part = svg if name == "trophies" else re.sub(r"<image [^>]*/>", "", svg)    # badge art is heavy
+        (out/f"{name}.svg").write_text(crop(part, x0, x1), encoding="utf-8")
     print("Wrote", out)
+    # a failed badge lookup must not blank the hover text, so keep the old block then
+    if user and (badges or BADGES):
+        readme = root/"README.md"
+        old = readme.read_text(encoding="utf-8")
+        new = re.sub(r"(<!-- room:start -->\n).*?(\n<!-- room:end -->)",
+                     lambda m: m[1] + readme_block(user, books, badges or BADGES) + m[2], old, flags=re.S)
+        if new != old:
+            readme.write_text(new, encoding="utf-8", newline="\n")
+            print("Updated README.md")

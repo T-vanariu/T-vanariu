@@ -3,11 +3,18 @@ on:
   workflow_dispatch:
   push:
     branches: [main]
-    paths: [scripts/scene.py]
+    paths: [scripts/scene.py, .github/workflows/scene.yml]
   schedule:            # every 3 hours
     - cron: "25 */3 * * *"
 permissions:
   contents: write
+concurrency:
+  group: pixel-room
+env:
+  GIT_AUTHOR_NAME: Temmah Vanariu
+  GIT_AUTHOR_EMAIL: temmah.vanariu@ict.gov.pg
+  GIT_COMMITTER_NAME: Temmah Vanariu
+  GIT_COMMITTER_EMAIL: temmah.vanariu@ict.gov.pg
 jobs:
   draw:
     runs-on: ubuntu-latest
@@ -16,8 +23,19 @@ jobs:
       - run: python3 scripts/scene.py
         env:
           GITHUB_TOKEN: ${{ github.token }}
-      - run: |
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add assets/scene.svg
-          git diff --cached --quiet || (git commit -m "Update pixel room" && git push)
+      # The pictures live on their own one-commit branch. GitHub does not count commits
+      # there as contributions, so these updates never feed the bird or wake the avatar.
+      - name: Publish pictures
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          cd assets
+          git init -q -b room
+          git add -- *.svg
+          git commit -q -m "Update pixel room"
+          git push -f "https://x-access-token:${GITHUB_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" room
+      # Only changes when a project or badge is added or removed.
+      - name: Update hover text
+        run: |
+          git add README.md
+          git diff --cached --quiet || (git commit -m "Update room hover text" && git push)
