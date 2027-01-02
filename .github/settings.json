@@ -1,0 +1,14 @@
+{
+  "description": "Platform engineer and full stack developer from Papua New Guinea. An interactive pixel room that syncs with my projects, achievements and GitHub activity 🌱",
+  "topics": ["profile-readme", "github-profile", "pixel-art", "svg-animation", "github-actions", "gitops", "python", "papua-new-guinea"],
+  "labels": [
+    {"name": "bug", "color": "d73a4a", "description": "Something isn't working"},
+    {"name": "enhancement", "color": "a2eeef", "description": "New feature or improvement"},
+    {"name": "documentation", "color": "0075ca", "description": "README or other written content"},
+    {"name": "area: room", "color": "7f63d6", "description": "Pixel room artwork and animation"},
+    {"name": "area: bookshelf", "color": "b67b50", "description": "Projects shown as books and their hover text"},
+    {"name": "area: badges", "color": "f6c945", "description": "GitHub achievements on the shelf"},
+    {"name": "area: bird", "color": "f0602c", "description": "Bird growth stages and activity tracking"},
+    {"name": "area: automation", "color": "1d76db", "description": "Workflows, syncing and repo settings"}
+  ]
+}
