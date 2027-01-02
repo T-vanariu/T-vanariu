@@ -27,6 +27,17 @@ Every New Year starts with a new egg.
 **Tap a project to open it:**
 
 <details>
+<summary><b>💰 BudgetMe</b> · a calm fortnightly budget in kina</summary>
+<br>
+
+A budgeting app built for how people in Papua New Guinea get paid. Each pay is split into needs, wants, and savings and debt, and the app shows what is left and how many days it has to last. Log spending by typing, importing a bank CSV or taking a photo of a receipt.
+
+`React` `TypeScript` `Tailwind CSS` `Supabase`
+
+[View the code](https://github.com/T-vanariu/budgetme)
+</details>
+
+<details>
 <summary><b>🌱 AgriServis</b> · connecting rural farmers with trusted buyers</summary>
 <br>
 
