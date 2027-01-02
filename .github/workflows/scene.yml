@@ -12,9 +12,9 @@ concurrency:
   group: pixel-room
 env:
   GIT_AUTHOR_NAME: Temmah Vanariu
-  GIT_AUTHOR_EMAIL: temmah.vanariu@ict.gov.pg
+  GIT_AUTHOR_EMAIL: 282838381+T-vanariu@users.noreply.github.com
   GIT_COMMITTER_NAME: Temmah Vanariu
-  GIT_COMMITTER_EMAIL: temmah.vanariu@ict.gov.pg
+  GIT_COMMITTER_EMAIL: 282838381+T-vanariu@users.noreply.github.com
 jobs:
   draw:
     runs-on: ubuntu-latest
