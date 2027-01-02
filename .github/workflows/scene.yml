@@ -4,8 +4,8 @@ on:
   push:
     branches: [main]
     paths: [scripts/scene.py, .github/workflows/scene.yml]
-  schedule:            # every 3 hours
-    - cron: "25 */3 * * *"
+  schedule:            # hourly, because GitHub skips many scheduled runs
+    - cron: "25 * * * *"
 permissions:
   contents: write
 concurrency:
