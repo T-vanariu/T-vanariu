@@ -15,7 +15,7 @@ jobs:
     if: github.event_name == 'pull_request'
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - run: python3 scripts/settings.py
         env:
           GITHUB_TOKEN: ${{ github.token }}
@@ -28,7 +28,7 @@ jobs:
     concurrency:
       group: repo-settings
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - run: python3 scripts/settings.py --apply
         env:
           GITHUB_TOKEN: ${{ github.token }}
